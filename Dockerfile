@@ -28,16 +28,19 @@ COPY proxy ./proxy
 COPY mcp_decoy ./mcp_decoy
 COPY normalizer ./normalizer
 COPY scripts ./scripts
+COPY dashboard ./dashboard
 RUN --mount=type=cache,target=/root/.cache/uv uv sync --frozen --no-dev
 
 # Pre-create data dirs so named volumes inherit the non-root owner.
-RUN mkdir -p /data/captures /data/profiles /data/staging /data/mitm \
+RUN mkdir -p /data/captures /data/profiles /data/staging /data/mitm /data/config \
     && chown -R honeypot:honeypot /data
 USER honeypot
 
 FROM app AS personas
 USER root
 ENV PLAYWRIGHT_BROWSERS_PATH=/ms-playwright
-RUN playwright install --with-deps chromium && chmod -R a+rX /ms-playwright \
+# Playwright's bundled node driver needs libatomic1 before it can run at all.
+RUN apt-get update && apt-get install -y --no-install-recommends libatomic1 \
+    && playwright install --with-deps chromium && chmod -R a+rX /ms-playwright \
     && rm -rf /var/lib/apt/lists/*
 USER honeypot

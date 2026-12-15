@@ -10,6 +10,7 @@ dependencies = [
     "playwright>=1.49",
     "pydantic>=2.9",
     "pydantic-settings>=2.6",
+    "starlette>=0.40",
     "tldextract>=5.1",
     "uvicorn>=0.32",
 ]
@@ -26,13 +27,14 @@ honeypot-mcp-decoy = "mcp_decoy.decoy_server:main"
 honeypot-proxy = "proxy.launch:main"
 honeypot-shipper = "normalizer.shipper:main"
 honeypot-prune = "scripts.prune_cache:main"
+honeypot-dashboard = "dashboard.app:main"
 
 [build-system]
 requires = ["hatchling>=1.25"]
 build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
-packages = ["personas", "proxy", "mcp_decoy", "normalizer", "scripts"]
+packages = ["personas", "proxy", "mcp_decoy", "normalizer", "scripts", "dashboard"]
 
 [tool.uv]
 package = true
