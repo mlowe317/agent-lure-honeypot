@@ -45,6 +45,9 @@ class Persona(BaseModel):
     timezone_id: str = "America/Indiana/Indianapolis"
     search_engines: list[SearchEngine] = Field(min_length=1)
     queries: list[str] = Field(min_length=1)
+    # Lure inbox address for this persona (sign it up by hand on the sites you want to watch).
+    # The mail lure routes incoming messages to the persona whose address they were sent to.
+    email: str | None = Field(default=None, max_length=254, pattern=r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 
     def render_queries(self, metro: str) -> list[str]:
         city = metro.split(",")[0].strip()

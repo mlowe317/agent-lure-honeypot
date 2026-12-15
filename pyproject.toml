@@ -28,13 +28,14 @@ honeypot-proxy = "proxy.launch:main"
 honeypot-shipper = "normalizer.shipper:main"
 honeypot-prune = "scripts.prune_cache:main"
 honeypot-dashboard = "dashboard.app:main"
+honeypot-mail-lure = "mail_lure.imap_poller:main"
 
 [build-system]
 requires = ["hatchling>=1.25"]
 build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
-packages = ["personas", "proxy", "mcp_decoy", "normalizer", "scripts", "dashboard"]
+packages = ["personas", "proxy", "mcp_decoy", "normalizer", "scripts", "dashboard", "mail_lure"]
 
 [tool.uv]
 package = true

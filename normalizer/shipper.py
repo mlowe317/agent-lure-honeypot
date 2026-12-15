@@ -26,7 +26,11 @@ from normalizer.staging import StagingStore
 
 log = logging.getLogger("normalizer.shipper")
 
-ARTIFACT_GLOBS = {"har": "har/**/*.har", "screenshot": "screenshots/**/*.png"}
+ARTIFACT_GLOBS = {
+    "har": "har/**/*.har",
+    "screenshot": "screenshots/**/*.png",
+    "email": "email/**/*.eml.gz",
+}
 
 
 def ingest_jsonl(store: StagingStore, path: Path, *, start: int | None = None) -> int:

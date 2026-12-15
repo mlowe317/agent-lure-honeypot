@@ -1,6 +1,6 @@
 """Normalized telemetry schema (Pydantic v2).
 
-Every sensor (browser personas, the mitmproxy addon, the MCP decoy) emits one
+Every sensor (browser personas, the mitmproxy addon, the MCP decoy, the mail lure) emits one
 of these event models as a single JSON line. The `event_type` field is the
 discriminator, so any line can be parsed back with `parse_event()`.
 """
@@ -33,6 +33,7 @@ class Source(StrEnum):
     persona = "persona"
     proxy = "proxy"
     mcp_decoy = "mcp_decoy"
+    email = "email"
 
 
 class IOCType(StrEnum):
@@ -40,6 +41,8 @@ class IOCType(StrEnum):
     domain = "domain"
     ip = "ip"
     sha256 = "sha256"
+    email = "email"
+    phone = "phone"
 
 
 class IOC(BaseModel):
@@ -141,12 +144,51 @@ class McpRequestEvent(_EventBase):
     canary_tokens: list[str] = Field(default_factory=list)
 
 
+class EmailAttachment(BaseModel):
+    """Metadata for one attachment. The bytes are hashed, never opened or executed."""
+
+    filename: str | None = Field(default=None, max_length=512)
+    content_type: str
+    size: int = Field(ge=0)
+    sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
+    flags: list[str] = Field(default_factory=list)
+
+
+class EmailReceivedEvent(_EventBase):
+    """One message that arrived in a persona's lure inbox (read-only IMAP fetch)."""
+
+    event_type: Literal["email_received"] = "email_received"
+    source: Source = Source.email
+    persona_id: str | None = None
+    mailbox: str
+    folder: str
+    message_id: str | None = None
+    subject: str | None = Field(default=None, max_length=1024)
+    from_address: str | None = None
+    from_display: str | None = Field(default=None, max_length=512)
+    reply_to: list[str] = Field(default_factory=list)
+    return_path: str | None = None
+    to: list[str] = Field(default_factory=list)
+    date_header: str | None = None
+    received_ips: list[str] = Field(default_factory=list)
+    auth_results: dict[str, str] = Field(default_factory=dict)
+    urls: list[str] = Field(default_factory=list)
+    phone_numbers: list[str] = Field(default_factory=list)
+    attachments: list[EmailAttachment] = Field(default_factory=list)
+    indicators: list[str] = Field(default_factory=list)
+    snippet: str | None = Field(default=None, max_length=2048)
+    size: int = Field(default=0, ge=0)
+    sha256: str | None = None
+    raw_path: str | None = None
+
+
 TelemetryEvent = Annotated[
     RedirectChainEvent
     | SuspiciousContentEvent
     | LookalikeDomainEvent
     | PersonaSessionEvent
-    | McpRequestEvent,
+    | McpRequestEvent
+    | EmailReceivedEvent,
     Field(discriminator="event_type"),
 ]
 

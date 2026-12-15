@@ -107,6 +107,27 @@ services:
     mem_limit: 256m
     pids_limit: 64
 
+  mail_lure:
+    <<: *common
+    # Polls each persona's lure inbox over IMAPS, read-only (EXAMINE + BODY.PEEK).
+    # Never replies, clicks, loads images or opens attachments. Credentials come from .env.
+    command: ["python", "-m", "mail_lure.imap_poller"]
+    read_only: true
+    tmpfs: ["/tmp:size=32m"]
+    environment:
+      CAPTURE_DIR: /data/captures
+      PERSONAS_FILE: /data/config/profiles.json
+      MAIL_STATE_DIR: /data/mail_state
+      TZ: America/Indiana/Indianapolis
+    volumes:
+      - *captures
+      - mail_state:/data/mail_state
+      - <<: *config
+        read_only: true
+    networks: [honeypot_net]
+    mem_limit: 256m
+    pids_limit: 64
+
   shipper:
     <<: *common
     command: ["python", "-m", "normalizer.shipper", "--interval", "60"]
@@ -171,3 +192,4 @@ volumes:
   mitm_conf:
   persona_profiles:
   staging:
+  mail_state:

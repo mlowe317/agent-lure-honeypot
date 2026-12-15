@@ -100,13 +100,16 @@ function showEvent(ev) {
     case "mcp_request":
       parts.push(...decoyParts(ev));
       break;
+    case "email_received":
+      parts.push(...emailParts(ev));
+      break;
   }
   if (ev.iocs?.length) parts.push(el("h2", {}, "IOCs"), iocMiniTable(ev.iocs));
   if (ev.screenshot_files?.length) {
     parts.push(el("h2", {}, "Screenshots"));
     for (const rel of ev.screenshot_files) parts.push(el("a", { href: fileUrl(rel), target: "_blank", rel: "noopener" }, el("img", { src: fileUrl(rel), alt: rel, loading: "lazy" })));
   }
-  const raw = { ...ev }; delete raw._file; delete raw.screenshot_files; delete raw.har_file;
+  const raw = { ...ev }; delete raw._file; delete raw.screenshot_files; delete raw.har_file; delete raw.raw_file;
   parts.push(el("details", {}, el("summary", {}, `Raw JSON (from ${ev._file || "?"})`), el("pre", {}, JSON.stringify(raw, null, 2))));
   openDrawer(ev.event_type.replace(/_/g, " "), ...parts.filter(Boolean));
 }
@@ -119,6 +122,28 @@ function decoyParts(ev) {
     listBlock("Canary tokens", ev.canary_tokens),
     ev.arguments ? el("div", {}, el("h2", {}, "Arguments"), el("pre", {}, JSON.stringify(ev.arguments, null, 2))) : null,
     ev.headers && Object.keys(ev.headers).length ? el("div", {}, el("h2", {}, "Headers"), el("pre", {}, Object.entries(ev.headers).map(([k, v]) => `${k}: ${v}`).join("\n"))) : null,
+  ];
+}
+
+function emailParts(ev) {
+  const att = ev.attachments || [];
+  return [
+    kv([["Subject", ev.subject], ["From", [ev.from_display, ev.from_address && `<${ev.from_address}>`].filter(Boolean).join(" ")],
+      ["Reply-To", (ev.reply_to || []).join(", ")], ["Return-Path", ev.return_path], ["To", (ev.to || []).join(", ")],
+      ["Date header", ev.date_header], ["Mailbox", `${ev.mailbox} / ${ev.folder}`], ["Message-ID", ev.message_id],
+      ["Auth", Object.entries(ev.auth_results || {}).map(([k, v]) => `${k}=${v}`).join(" ")],
+      ["Size", fmtSize(ev.size)], ["sha256", ev.sha256]]),
+    listBlock("Indicators", ev.indicators),
+    ev.snippet ? el("div", {}, el("h2", {}, "Body (plain text, first 1000 chars)"), el("pre", {}, ev.snippet)) : null,
+    listBlock("Links (not clickable)", ev.urls),
+    listBlock("Phone numbers", ev.phone_numbers),
+    att.length ? el("div", {}, el("h2", {}, "Attachments (hashed, never opened)"), el("table", {},
+      el("thead", {}, el("tr", {}, ["Name", "Type", "Size", "sha256", "Flags"].map((h) => el("th", {}, h)))),
+      el("tbody", {}, att.map((a) => el("tr", {}, el("td", { class: "url" }, a.filename || ""), el("td", {}, a.content_type),
+        el("td", { class: "nowrap" }, fmtSize(a.size)), el("td", { class: "url" }, a.sha256), el("td", {}, tags(a.flags))))))) : null,
+    listBlock("Received from (public IPs)", ev.received_ips),
+    ev.raw_file ? el("p", {}, el("a", { href: fileUrl(ev.raw_file), download: "" }, el("button", { type: "button" }, "Download raw .eml.gz")),
+      el("span", { class: "muted" }, " Hostile content: open only in an isolated analysis VM.")) : null,
   ];
 }
 
@@ -142,7 +167,7 @@ loaders.overview = async () => {
   const card = (n, l, tab) => el("div", { class: "card", onclick: () => showTab(tab) }, el("div", { class: "n" }, n), el("div", { class: "l" }, l));
   $("#cards").replaceChildren(
     card(s.total_events, "events", "events"), card(s.high_or_worse, "high / critical", "events"),
-    card(s.decoy_hits, "decoy hits", "decoy"), card(s.ioc_count, "unique IOCs", "iocs"),
+    card(s.decoy_hits, "decoy hits", "decoy"), card(s.emails ?? 0, "emails", "email"), card(s.ioc_count, "unique IOCs", "iocs"),
     card(s.screenshot_count, "screenshots", "screenshots"), card(s.har_count, "HAR files", "har"),
   );
   bars($("#by-type"), s.by_type, (t) => { $("#event-filters").elements.type.value = t; eventsOffset = 0; showTab("events"); });
@@ -159,6 +184,7 @@ function eventSummary(ev) {
     case "suspicious_content": return `${(ev.indicators || []).join(", ")} @ ${ev.url}`;
     case "lookalike_domain": return `${ev.domain} looks like ${ev.impersonates} (${ev.technique})`;
     case "mcp_request": return `${ev.method}${ev.tool_name ? " " + ev.tool_name : ""} from ${ev.source_ip || "?"}`;
+    case "email_received": return `${ev.from_address || "?"}: ${ev.subject || "(no subject)"}`;
     default: return "";
   }
 }
@@ -203,6 +229,26 @@ loaders.decoy = async () => {
     el("p", { class: "muted" }, "No MCP decoy requests yet."));
 };
 $("#decoy-filters").addEventListener("submit", (e) => { e.preventDefault(); loaders.decoy(); });
+
+// ----------------------------------------------------------------- email
+loaders.email = async () => {
+  const f = $("#email-filters");
+  const qs = new URLSearchParams({ type: "email_received", limit: 1000 });
+  for (const k of ["persona", "severity", "q"]) if (f.elements[k].value) qs.set(k, f.elements[k].value);
+  const r = await api(`/api/events?${qs}`);
+  $("#email-table").replaceChildren(r.events.length ? el("table", {},
+    el("thead", {}, el("tr", {}, ["Time", "Severity", "Persona", "From", "Subject", "Flags"].map((h) => el("th", {}, h)))),
+    el("tbody", {}, r.events.map((ev) => el("tr", { class: "click", onclick: () => showEvent(ev) },
+      el("td", { class: "nowrap" }, fmtTime(ev.timestamp)), el("td", {}, sev(ev.severity)), el("td", {}, ev.persona_id || "unrouted"),
+      el("td", { class: "url" }, ev.from_display ? `${ev.from_display} <${ev.from_address || "?"}>` : (ev.from_address || "")),
+      el("td", { class: "url" }, ev.subject || "(no subject)"),
+      el("td", {}, (ev.urls || []).length ? el("span", { class: "tag" }, `${ev.urls.length} links`) : null,
+        (ev.attachments || []).length ? el("span", { class: "tag" }, `${ev.attachments.length} attach.`) : null,
+        (ev.phone_numbers || []).length ? el("span", { class: "tag" }, `${ev.phone_numbers.length} phone`) : null,
+        (ev.indicators || []).length ? el("span", { class: "tag" }, `${ev.indicators.length} indicators`) : null))))) :
+    el("p", { class: "muted" }, "No email yet. Add MAILBOXES to .env and set each persona's lure email."));
+};
+$("#email-filters").addEventListener("submit", (e) => { e.preventDefault(); loaders.email(); });
 
 // ------------------------------------------------------------------ iocs
 let lastIocs = [];
@@ -294,12 +340,12 @@ loaders.personas = async () => {
   $("#personas-file").textContent = r.file;
   fillPersonaSelects();
   $("#persona-list").replaceChildren(...personas.map((p) => el("div", { class: "panel persona-card" },
-    el("h3", {}, p.display_name), el("div", { class: "muted" }, p.id),
+    el("h3", {}, p.display_name), el("div", { class: "muted" }, p.id, p.email ? ` · ${p.email}` : ""),
     el("div", {}, tags(p.search_engines), ` · ${p.viewport.width}×${p.viewport.height} · ${p.locale} · ${p.timezone_id}`),
     el("ul", {}, p.queries.map((q) => el("li", {}, q))),
     el("div", { class: "toolbar" },
       el("button", { onclick: () => editPersona(p) }, "Edit"),
-      el("button", { onclick: () => editPersona({ ...p, id: `${p.id}_copy`, display_name: `${p.display_name} (copy)` }, true) }, "Duplicate"),
+      el("button", { onclick: () => editPersona({ ...p, id: `${p.id}_copy`, display_name: `${p.display_name} (copy)`, email: null }, true) }, "Duplicate"),
       el("button", { class: "danger", onclick: () => deletePersona(p) }, "Delete")))));
 };
 
@@ -314,7 +360,7 @@ function fillPersonaSelects() {
 const NEW_PERSONA = {
   id: "", display_name: "", locale: "en-US", timezone_id: "America/Indiana/Indianapolis", viewport: { width: 1366, height: 768 },
   user_agent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
-  search_engines: ["bing", "duckduckgo"], queries: [],
+  search_engines: ["bing", "duckduckgo"], queries: [], email: null,
 };
 
 function editPersona(p, isNew = false) {
@@ -325,6 +371,7 @@ function editPersona(p, isNew = false) {
   f.elements.width.value = p.viewport.width; f.elements.height.value = p.viewport.height; f.elements.locale.value = p.locale; f.elements.timezone_id.value = p.timezone_id;
   $$("input[name=engine]", f).forEach((c) => { c.checked = p.search_engines.includes(c.value); });
   f.elements.queries.value = p.queries.join("\n");
+  f.elements.email.value = p.email || "";
   $("#persona-error").textContent = "";
   $("#persona-dialog").showModal();
 }
@@ -338,6 +385,7 @@ $("#persona-form").addEventListener("submit", async (e) => {
     viewport: { width: Number(f.elements.width.value), height: Number(f.elements.height.value) }, locale: f.elements.locale.value.trim(), timezone_id: f.elements.timezone_id.value.trim(),
     search_engines: $$("input[name=engine]:checked", f).map((c) => c.value),
     queries: f.elements.queries.value.split("\n").map((q) => q.trim()).filter(Boolean),
+    email: f.elements.email.value.trim() || null,
   };
   try {
     if (editingId) await api(`/api/personas/${encodeURIComponent(editingId)}`, { method: "PUT", body: JSON.stringify(body) });

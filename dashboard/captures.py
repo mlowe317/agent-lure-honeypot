@@ -120,6 +120,7 @@ class CaptureReader:
             "screenshot_count": len(self.screenshots()),
             "har_count": len(self.har_files()),
             "decoy_hits": by_type.get("mcp_request", 0),
+            "emails": by_type.get("email_received", 0),
             "high_or_worse": sum(1 for e in events if SEVERITY_RANK.get(e.get("severity", "info"), 0) >= 3),
             "recent_alerts": [e for e in events if SEVERITY_RANK.get(e.get("severity", "info"), 0) >= 2][:10],
         }
@@ -194,7 +195,7 @@ class CaptureReader:
     def to_relative(self, container_path: str) -> str | None:
         """Event payloads store absolute container paths; turn them into capture-relative ones."""
         p = PurePosixPath(container_path)
-        for anchor in ("screenshots", "har"):
+        for anchor in ("screenshots", "har", "email"):
             if anchor in p.parts:
                 return PurePosixPath(*p.parts[p.parts.index(anchor):]).as_posix()
         return None
