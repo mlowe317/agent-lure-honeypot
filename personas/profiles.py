@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 from pathlib import Path
 from typing import Literal
 
@@ -16,6 +17,18 @@ METRO_GEO: dict[str, dict[str, float]] = {
 }
 
 DEFAULT_PROFILES = Path(__file__).with_name("profiles.json")
+
+
+def profiles_path() -> Path:
+    """The editable profiles file (PERSONAS_FILE) if it exists, else the bundled default.
+
+    The dashboard writes PERSONAS_FILE; the runner re-reads it every cycle, so
+    edits take effect on the next run without rebuilding the image.
+    """
+    override = os.environ.get("PERSONAS_FILE", "").strip()
+    if override and Path(override).is_file():
+        return Path(override)
+    return DEFAULT_PROFILES
 
 
 class Viewport(BaseModel):
@@ -38,8 +51,8 @@ class Persona(BaseModel):
         return [q.replace("{metro}", city) for q in self.queries]
 
 
-def load_personas(path: Path = DEFAULT_PROFILES) -> list[Persona]:
-    data = json.loads(Path(path).read_text(encoding="utf-8"))
+def load_personas(path: Path | None = None) -> list[Persona]:
+    data = json.loads(Path(path or profiles_path()).read_text(encoding="utf-8"))
     personas = [Persona.model_validate(p) for p in data["personas"]]
     ids = [p.id for p in personas]
     if len(ids) != len(set(ids)):

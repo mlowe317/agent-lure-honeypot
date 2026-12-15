@@ -18,6 +18,7 @@ dependencies = [
     { name = "playwright" },
     { name = "pydantic" },
     { name = "pydantic-settings" },
+    { name = "starlette" },
     { name = "tldextract" },
     { name = "uvicorn" },
 ]
@@ -36,6 +37,7 @@ requires-dist = [
     { name = "playwright", specifier = ">=1.49" },
     { name = "pydantic", specifier = ">=2.9" },
     { name = "pydantic-settings", specifier = ">=2.6" },
+    { name = "starlette", specifier = ">=0.40" },
     { name = "tldextract", specifier = ">=5.1" },
     { name = "uvicorn", specifier = ">=0.32" },
 ]

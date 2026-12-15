@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Honeypot dashboard</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/static/style.css">
+  <script src="/static/app.js" defer></script>
+</head>
+<body>
+  <header>
+    <h1>Honeypot dashboard</h1>
+    <nav id="tabs">
+      <button data-tab="overview" class="active">Overview</button>
+      <button data-tab="events">Events</button>
+      <button data-tab="decoy">Decoy hits</button>
+      <button data-tab="iocs">IOCs</button>
+      <button data-tab="screenshots">Screenshots</button>
+      <button data-tab="har">HAR</button>
+      <button data-tab="personas">Personas</button>
+    </nav>
+    <span id="status"></span>
+  </header>
+
+  <main>
+    <section id="tab-overview" class="tab active">
+      <div id="cards" class="cards"></div>
+      <div class="grid2">
+        <div class="panel"><h2>Events by type</h2><div id="by-type"></div></div>
+        <div class="panel"><h2>Events by persona</h2><div id="by-persona"></div></div>
+      </div>
+      <div class="panel"><h2>Recent medium+ severity</h2><div id="recent-alerts"></div></div>
+    </section>
+
+    <section id="tab-events" class="tab">
+      <form id="event-filters" class="filters">
+        <select name="type">
+          <option value="">All types</option>
+          <option>redirect_chain</option><option>suspicious_content</option><option>lookalike_domain</option>
+          <option>persona_session</option><option>mcp_request</option>
+        </select>
+        <select name="severity">
+          <option value="">Any severity</option>
+          <option value="low">low+</option><option value="medium">medium+</option>
+          <option value="high">high+</option><option value="critical">critical</option>
+        </select>
+        <select name="persona" class="persona-select"><option value="">All personas</option></select>
+        <input name="q" type="search" placeholder="Search text, URL, domain…">
+        <button type="submit">Apply</button>
+      </form>
+      <div id="events-table"></div>
+      <div class="pager"><button id="events-prev">Prev</button><span id="events-page"></span><button id="events-next">Next</button></div>
+    </section>
+
+    <section id="tab-decoy" class="tab">
+      <form id="decoy-filters" class="filters">
+        <input name="q" type="search" placeholder="Search method, tool, IP, client…">
+        <button type="submit">Apply</button>
+      </form>
+      <div id="decoy-table"></div>
+    </section>
+
+    <section id="tab-iocs" class="tab">
+      <form id="ioc-filters" class="filters">
+        <select name="type"><option value="">All IOC types</option><option>url</option><option>domain</option><option>ip</option><option>sha256</option></select>
+        <input name="q" type="search" placeholder="Search value or reason…">
+        <button type="submit">Apply</button>
+        <button type="button" id="ioc-export">Export CSV</button>
+      </form>
+      <div id="ioc-table"></div>
+    </section>
+
+    <section id="tab-screenshots" class="tab">
+      <form id="shot-filters" class="filters">
+        <select name="persona" class="persona-select"><option value="">All personas</option></select>
+        <select name="kind"><option value="">SERP and landing</option><option value="serp">SERP only</option><option value="landing">Landing only</option></select>
+        <button type="submit">Apply</button>
+      </form>
+      <div id="shots" class="shots"></div>
+    </section>
+
+    <section id="tab-har" class="tab">
+      <form id="har-filters" class="filters">
+        <select name="persona" class="persona-select"><option value="">All personas</option></select>
+        <button type="submit">Apply</button>
+      </form>
+      <div class="grid-har">
+        <div id="har-list"></div>
+        <div id="har-detail" class="panel"><p class="muted">Pick a HAR file to see its requests.</p></div>
+      </div>
+    </section>
+
+    <section id="tab-personas" class="tab">
+      <p class="muted">Edits are saved to <code>profiles.json</code> in your config folder (<code>CONFIG_HOST_DIR</code>, default <code>data\config</code>; <code id="personas-file"></code> inside the container). The personas service picks them up on its next run (no rebuild). Use <code>{metro}</code> in a query to insert the target city.</p>
+      <div class="toolbar"><button id="persona-new">New persona</button></div>
+      <div id="persona-list" class="persona-list"></div>
+    </section>
+  </main>
+
+  <aside id="drawer" hidden>
+    <div class="drawer-head"><h2 id="drawer-title"></h2><button id="drawer-close">Close</button></div>
+    <div id="drawer-body"></div>
+  </aside>
+
+  <dialog id="persona-dialog">
+    <form id="persona-form" method="dialog">
+      <h2 id="persona-form-title">Persona</h2>
+      <label>ID <small>(lowercase letters, digits, _ or -)</small><input name="id" required pattern="[a-z0-9_\-]{2,48}"></label>
+      <label>Display name<input name="display_name" required></label>
+      <label>User agent<textarea name="user_agent" rows="2" required></textarea></label>
+      <div class="row">
+        <label>Viewport width<input name="width" type="number" min="320" max="3840" required></label>
+        <label>Viewport height<input name="height" type="number" min="320" max="2160" required></label>
+      </div>
+      <div class="row">
+        <label>Locale<input name="locale" required></label>
+        <label>Timezone<input name="timezone_id" required></label>
+      </div>
+      <fieldset><legend>Search engines</legend>
+        <label class="inline"><input type="checkbox" name="engine" value="bing"> Bing</label>
+        <label class="inline"><input type="checkbox" name="engine" value="duckduckgo"> DuckDuckGo</label>
+        <label class="inline"><input type="checkbox" name="engine" value="google"> Google</label>
+      </fieldset>
+      <label>Queries <small>(one per line)</small><textarea name="queries" rows="7" required></textarea></label>
+      <p id="persona-error" class="error"></p>
+      <div class="toolbar">
+        <button type="button" id="persona-cancel">Cancel</button>
+        <button type="submit" id="persona-save" class="primary">Save</button>
+      </div>
+    </form>
+  </dialog>
+</body>
+</html>

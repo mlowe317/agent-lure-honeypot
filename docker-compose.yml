@@ -37,6 +37,15 @@ x-captures: &captures
   bind:
     create_host_path: true
 
+# Editable persona profiles. The dashboard writes profiles.json here; the personas
+# service mounts it read-only and re-loads it every run, so edits need no rebuild.
+x-config: &config
+  type: bind
+  source: ${CONFIG_HOST_DIR:-./data/config}
+  target: /data/config
+  bind:
+    create_host_path: true
+
 services:
   mitmproxy:
     <<: *common
@@ -66,10 +75,13 @@ services:
       PROFILES_DIR: /data/profiles
       STAGING_DB: /data/staging/telemetry.db
       MITM_PROXY_URL: http://mitmproxy:8080
+      PERSONAS_FILE: /data/config/profiles.json
       TZ: America/Indiana/Indianapolis
     volumes:
       - *captures
       - persona_profiles:/data/profiles
+      - <<: *config
+        read_only: true
     shm_size: 1gb
     # browse_net is internal: the only way out is through mitmproxy.
     networks: [browse_net]
@@ -120,7 +132,33 @@ services:
     mem_limit: 256m
     pids_limit: 64
 
+  dashboard:
+    <<: *common
+    command: ["python", "-m", "dashboard.app"]
+    read_only: true
+    tmpfs: ["/tmp:size=16m"]
+    environment:
+      CAPTURE_DIR: /data/captures
+      PERSONAS_FILE: /data/config/profiles.json
+      DASHBOARD_HOST: 0.0.0.0
+      DASHBOARD_PORT: "8088"
+      TZ: America/Indiana/Indianapolis
+    ports:
+      # Local only. Captures are hostile content; do not expose this port.
+      - "127.0.0.1:${DASHBOARD_PORT:-8088}:8088"
+    volumes:
+      - <<: *captures
+        read_only: true
+      - *config
+    # Own network: the dashboard needs no route to the sensors or the internet.
+    networks: [dashboard_net]
+    mem_limit: 512m
+    pids_limit: 64
+
 networks:
+  dashboard_net:
+    name: honeypot_dashboard_net
+    driver: bridge
   honeypot_net:
     name: honeypot_net
     driver: bridge

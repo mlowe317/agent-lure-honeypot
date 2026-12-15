@@ -16,6 +16,7 @@ Built for Windows 11 + WSL2 + Docker Desktop. Python 3.12+, managed with `uv`.
 | `proxy/` | `mitm_addon.py` writes per-persona HAR files and IOC events; `ioc.py` holds the heuristics; `launch.py` starts `mitmdump`, chaining to `PROXY_URL` if set. |
 | `mcp_decoy/` | `decoy_server.py` is an `mcp` SDK v2 `MCPServer` with four fake enterprise tools over Streamable HTTP. It never takes a real action. |
 | `normalizer/` | Pydantic v2 event schema, SQLite WAL staging DB, JSONL ingest and webhook shipper. |
+| `dashboard/` | Local web UI (Starlette, no build step): events with filters, MCP decoy hits, IOCs, screenshots, HAR viewer, and a persona editor. |
 | `scripts/` | `prune_cache.py` is the nightly Chromium cache, artifact and log cleaner. |
 | `tests/` | pytest suite. |
 
@@ -47,6 +48,16 @@ data/captures/
 ```
 
 Set `HONEYPOT_UID` / `HONEYPOT_GID` to the owner of that folder (`id -u`, `id -g` in WSL). Every sensor checks at startup that it can write there and exits with a clear message if it cannot.
+
+## Dashboard
+
+`docker compose up -d dashboard` and open <http://127.0.0.1:8088> (change the port with `DASHBOARD_PORT` in `.env`).
+
+* **Overview, Events, Decoy hits, IOCs**: read straight from the JSONL files in the captures folder, including rotated archives. Filter by type, severity, persona or free text; click a row for the full event, its screenshots and raw JSON. IOCs are de-duplicated across events and can be exported to CSV.
+* **Screenshots and HAR**: browse per persona. HAR files are summarised as a request table (method, status, URL, redirect target); the raw `.har` only ever downloads.
+* **Personas**: add, edit, duplicate or delete personas. They are saved to `profiles.json` in `CONFIG_HOST_DIR` (default `./data/config`, created from the bundled defaults on first start). The personas service mounts that folder read-only and re-reads it every run, so changes need no image rebuild.
+
+Captured content is hostile, so the dashboard is built to look at it safely: the port is published on `127.0.0.1` only, captures are mounted read-only, everything is rendered as text under a strict Content-Security-Policy (captured URLs are never clickable), and write requests must come from a localhost origin with an `X-Dashboard` header. It sits on its own Docker network with no route to the sensors.
 
 ## Telemetry backend contract
 

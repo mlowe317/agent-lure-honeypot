@@ -28,10 +28,11 @@ COPY proxy ./proxy
 COPY mcp_decoy ./mcp_decoy
 COPY normalizer ./normalizer
 COPY scripts ./scripts
+COPY dashboard ./dashboard
 RUN --mount=type=cache,target=/root/.cache/uv uv sync --frozen --no-dev
 
 # Pre-create data dirs so named volumes inherit the non-root owner.
-RUN mkdir -p /data/captures /data/profiles /data/staging /data/mitm \
+RUN mkdir -p /data/captures /data/profiles /data/staging /data/mitm /data/config \
     && chown -R honeypot:honeypot /data
 USER honeypot
 
