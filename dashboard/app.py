@@ -100,6 +100,8 @@ def create_app(capture_dir: Path, personas_file: Path, *, extra_hosts: set[str] 
                 ev["screenshot_files"] = [r for s in shots if (r := reader.to_relative(s))]
             if har := ev.get("har_path"):
                 ev["har_file"] = reader.to_relative(har)
+            if raw := ev.get("raw_path"):
+                ev["raw_file"] = reader.to_relative(raw)
         return JSONResponse({"total": len(rows), "offset": offset, "limit": limit, "events": page})
 
     async def iocs(request: Request) -> Response:
@@ -135,12 +137,12 @@ def create_app(capture_dir: Path, personas_file: Path, *, extra_hosts: set[str] 
 
     async def capture_file(request: Request) -> Response:
         rel = request.path_params["rel"]
-        path = reader.resolve(rel, (".png", ".har"))
-        if path is None:
+        path = reader.resolve(rel, (".png", ".har", ".gz"))
+        if path is None or (path.suffix == ".gz" and not rel.startswith("email/")):
             return JSONResponse({"error": "not found"}, status_code=404)
         if path.suffix == ".png":
             return FileResponse(path, media_type="image/png")
-        # HAR files hold hostile page content: always download, never render.
+        # HAR files and raw emails hold hostile content: always download, never render.
         return FileResponse(path, media_type="application/octet-stream", filename=path.name,
                             content_disposition_type="attachment")
 

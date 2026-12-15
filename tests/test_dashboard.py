@@ -140,3 +140,44 @@ def test_persona_crud_round_trip(client: TestClient, personas_file: Path, monkey
 def test_runner_falls_back_to_bundled_profiles(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     monkeypatch.setenv("PERSONAS_FILE", str(tmp_path / "missing.json"))
     assert [p.id for p in load_personas()] == [p.id for p in load_personas(DEFAULT_PROFILES)]
+
+
+def test_email_events_and_raw_download(client: TestClient, capture_dir: Path, personas_file: Path) -> None:
+    from email.message import EmailMessage
+
+    from mail_lure.parser import parse_message
+
+    m = EmailMessage()
+    m["From"] = "Medicare Benefits <help@medicare-benefits.example>"
+    m["To"] = "dorothy@lures.example"
+    m["Subject"] = "<b>Your new Medicare card</b>"
+    m.set_content("Your Medicare card benefit is ready. Call 317-555-0100.")
+    raw_file = capture_dir / "email" / "retiree_medicare" / "20261215T120000Z-abc.eml.gz"
+    raw_file.parent.mkdir(parents=True)
+    raw_file.write_bytes(b"\x1f\x8bfake")
+    ev = parse_message(m.as_bytes(), mailbox="lures", folder="INBOX", persona_id="retiree_medicare",
+                       raw_path=f"/data/captures/{raw_file.relative_to(capture_dir).as_posix()}")
+    append_event(capture_dir / "email.jsonl", ev)
+
+    assert client.get("/api/summary").json()["emails"] == 1
+    (row,) = client.get("/api/events", params={"type": "email_received"}).json()["events"]
+    assert row["subject"] == "<b>Your new Medicare card</b>"  # stored as text, rendered with textContent
+    assert row["raw_file"] == raw_file.relative_to(capture_dir).as_posix()
+    r = client.get(f"/files/{row['raw_file']}")
+    assert r.status_code == 200 and r.headers["content-type"] == "application/octet-stream"
+    assert r.headers["content-disposition"].startswith("attachment")
+    phones = {i["value"] for i in client.get("/api/iocs", params={"type": "phone"}).json()["iocs"]}
+    assert phones == {"+13175550100"}
+
+    # .gz is only served from the email folder.
+    stray = capture_dir / "har" / "retiree_medicare" / "x.gz"
+    stray.write_bytes(b"x")
+    assert client.get("/files/har/retiree_medicare/x.gz").status_code == 404
+
+
+def test_persona_lure_email_field(client: TestClient) -> None:
+    p = client.get("/api/personas").json()["personas"][0]
+    assert client.put(f"/api/personas/{p['id']}", json=p | {"email": "dorothy@lures.example"}, headers=WRITE).status_code == 200
+    saved = next(x for x in client.get("/api/personas").json()["personas"] if x["id"] == p["id"])
+    assert saved["email"] == "dorothy@lures.example"
+    assert client.put(f"/api/personas/{p['id']}", json=p | {"email": "not an email"}, headers=WRITE).status_code == 422

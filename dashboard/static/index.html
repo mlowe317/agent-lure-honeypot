@@ -15,6 +15,7 @@
       <button data-tab="overview" class="active">Overview</button>
       <button data-tab="events">Events</button>
       <button data-tab="decoy">Decoy hits</button>
+      <button data-tab="email">Email</button>
       <button data-tab="iocs">IOCs</button>
       <button data-tab="screenshots">Screenshots</button>
       <button data-tab="har">HAR</button>
@@ -38,7 +39,7 @@
         <select name="type">
           <option value="">All types</option>
           <option>redirect_chain</option><option>suspicious_content</option><option>lookalike_domain</option>
-          <option>persona_session</option><option>mcp_request</option>
+          <option>persona_session</option><option>mcp_request</option><option>email_received</option>
         </select>
         <select name="severity">
           <option value="">Any severity</option>
@@ -61,9 +62,24 @@
       <div id="decoy-table"></div>
     </section>
 
+    <section id="tab-email" class="tab">
+      <form id="email-filters" class="filters">
+        <select name="persona" class="persona-select"><option value="">All personas</option></select>
+        <select name="severity">
+          <option value="">Any severity</option>
+          <option value="low">low+</option><option value="medium">medium+</option>
+          <option value="high">high+</option><option value="critical">critical</option>
+        </select>
+        <input name="q" type="search" placeholder="Search sender, subject, link, phone…">
+        <button type="submit">Apply</button>
+      </form>
+      <p class="muted">Messages are shown as plain text only. Links are never clickable and images and attachments are never loaded.</p>
+      <div id="email-table"></div>
+    </section>
+
     <section id="tab-iocs" class="tab">
       <form id="ioc-filters" class="filters">
-        <select name="type"><option value="">All IOC types</option><option>url</option><option>domain</option><option>ip</option><option>sha256</option></select>
+        <select name="type"><option value="">All IOC types</option><option>url</option><option>domain</option><option>ip</option><option>sha256</option><option>email</option><option>phone</option></select>
         <input name="q" type="search" placeholder="Search value or reason…">
         <button type="submit">Apply</button>
         <button type="button" id="ioc-export">Export CSV</button>
@@ -117,6 +133,7 @@
         <label>Locale<input name="locale" required></label>
         <label>Timezone<input name="timezone_id" required></label>
       </div>
+      <label>Lure email <small>(optional; the throwaway inbox address you signed up with for this persona)</small><input name="email" type="email" maxlength="254"></label>
       <fieldset><legend>Search engines</legend>
         <label class="inline"><input type="checkbox" name="engine" value="bing"> Bing</label>
         <label class="inline"><input type="checkbox" name="engine" value="duckduckgo"> DuckDuckGo</label>
