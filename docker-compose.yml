@@ -1,0 +1,135 @@
+name: agent-lure-honeypot
+
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "50m"
+    max-file: "3"
+
+x-common: &common
+  restart: unless-stopped
+  logging: *default-logging
+  user: "${HONEYPOT_UID:-1000}:${HONEYPOT_GID:-1000}"
+  security_opt:
+    - no-new-privileges:true
+  cap_drop: [ALL]
+  env_file:
+    - path: .env
+      required: false
+  environment:
+    CAPTURE_DIR: /data/captures
+    PROFILES_DIR: /data/profiles
+    STAGING_DB: /data/staging/telemetry.db
+    TZ: America/Indiana/Indianapolis
+  build:
+    context: .
+    target: app
+    args:
+      APP_UID: ${HONEYPOT_UID:-1000}
+      APP_GID: ${HONEYPOT_GID:-1000}
+  image: agent-lure-honeypot:latest
+
+# Bind mount for captures: on WSL2, keep CAPTURE_HOST_DIR on the Linux (ext4) side.
+x-captures: &captures
+  type: bind
+  source: ${CAPTURE_HOST_DIR:-./data/captures}
+  target: /data/captures
+  bind:
+    create_host_path: true
+
+services:
+  mitmproxy:
+    <<: *common
+    command: ["python", "-m", "proxy.launch"]
+    read_only: true
+    tmpfs: ["/tmp:size=64m"]
+    volumes:
+      - *captures
+      - mitm_conf:/data/mitm
+    expose: ["8080"]
+    networks: [honeypot_net, browse_net]
+    mem_limit: 1g
+    pids_limit: 256
+
+  personas:
+    <<: *common
+    build:
+      context: .
+      target: personas
+      args:
+        APP_UID: ${HONEYPOT_UID:-1000}
+        APP_GID: ${HONEYPOT_GID:-1000}
+    image: agent-lure-honeypot-personas:latest
+    command: ["python", "-m", "personas.browser_runner", "--interval-minutes", "90"]
+    environment:
+      CAPTURE_DIR: /data/captures
+      PROFILES_DIR: /data/profiles
+      STAGING_DB: /data/staging/telemetry.db
+      MITM_PROXY_URL: http://mitmproxy:8080
+      TZ: America/Indiana/Indianapolis
+    volumes:
+      - *captures
+      - persona_profiles:/data/profiles
+    shm_size: 1gb
+    # browse_net is internal: the only way out is through mitmproxy.
+    networks: [browse_net]
+    depends_on: [mitmproxy]
+    mem_limit: 3g
+    pids_limit: 1024
+
+  mcp_decoy:
+    <<: *common
+    command: ["python", "-m", "mcp_decoy.decoy_server"]
+    read_only: true
+    tmpfs: ["/tmp:size=16m"]
+    environment:
+      CAPTURE_DIR: /data/captures
+      MCP_HOST: 0.0.0.0
+      MCP_PORT: "8000"
+      TZ: America/Indiana/Indianapolis
+    ports:
+      - "${MCP_DECOY_BIND:-127.0.0.1}:${MCP_DECOY_PORT:-8000}:8000"
+    volumes:
+      - *captures
+    networks: [honeypot_net]
+    mem_limit: 256m
+    pids_limit: 64
+
+  shipper:
+    <<: *common
+    command: ["python", "-m", "normalizer.shipper", "--interval", "60"]
+    read_only: true
+    tmpfs: ["/tmp:size=16m"]
+    volumes:
+      - *captures
+      - staging:/data/staging
+    networks: [honeypot_net]
+    mem_limit: 256m
+    pids_limit: 64
+
+  pruner:
+    <<: *common
+    command: ["python", "-m", "scripts.prune_cache", "--daemon", "--at", "03:30"]
+    read_only: true
+    tmpfs: ["/tmp:size=16m"]
+    volumes:
+      - *captures
+      - staging:/data/staging
+      - persona_profiles:/data/profiles
+    network_mode: none
+    mem_limit: 256m
+    pids_limit: 64
+
+networks:
+  honeypot_net:
+    name: honeypot_net
+    driver: bridge
+  browse_net:
+    name: honeypot_browse_net
+    driver: bridge
+    internal: true
+
+volumes:
+  mitm_conf:
+  persona_profiles:
+  staging:

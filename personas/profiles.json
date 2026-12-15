@@ -1,0 +1,68 @@
+{
+  "personas": [
+    {
+      "id": "retiree_medicare",
+      "display_name": "Retiree researching Medicare and tech support",
+      "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+      "viewport": {"width": 1366, "height": 768},
+      "locale": "en-US",
+      "timezone_id": "America/Indiana/Indianapolis",
+      "search_engines": ["bing", "duckduckgo"],
+      "queries": [
+        "medicare advantage plans {metro}",
+        "printer not working windows 11 help phone number",
+        "senior discount cell phone plans",
+        "how to remove virus from computer free",
+        "social security office near {metro}"
+      ]
+    },
+    {
+      "id": "college_deal_hunter",
+      "display_name": "College student chasing deals and free downloads",
+      "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36 Edg/131.0.0.0",
+      "viewport": {"width": 1536, "height": 864},
+      "locale": "en-US",
+      "timezone_id": "America/Indiana/Indianapolis",
+      "search_engines": ["bing", "duckduckgo", "google"],
+      "queries": [
+        "free vlc download windows",
+        "cheap concert tickets {metro}",
+        "obs studio download",
+        "free robux generator",
+        "student laptop deals"
+      ]
+    },
+    {
+      "id": "small_business_owner",
+      "display_name": "Small business owner looking for software and financing",
+      "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+      "viewport": {"width": 1920, "height": 1080},
+      "locale": "en-US",
+      "timezone_id": "America/Indiana/Indianapolis",
+      "search_engines": ["bing", "google"],
+      "queries": [
+        "quickbooks desktop download",
+        "small business loan same day approval",
+        "anydesk download",
+        "commercial insurance quote {metro}",
+        "microsoft teams download for windows"
+      ]
+    },
+    {
+      "id": "crypto_curious",
+      "display_name": "New crypto investor",
+      "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+      "viewport": {"width": 1440, "height": 900},
+      "locale": "en-US",
+      "timezone_id": "America/Indiana/Indianapolis",
+      "search_engines": ["bing", "duckduckgo"],
+      "queries": [
+        "ledger live download",
+        "metamask extension",
+        "best crypto wallet app",
+        "bitcoin atm near {metro}",
+        "crypto airdrop claim"
+      ]
+    }
+  ]
+}
